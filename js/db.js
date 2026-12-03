@@ -121,4 +121,16 @@ export async function getByIndex(storeName, indexName, query) {
   });
 }
 
+// 指定した猫の「月」分だけを byCatDate インデックスの範囲指定で取得する（全期間を読まない）。
+// monthPrefix は 'YYYY-MM-' 形式。日付文字列 'YYYY-MM-DD' の辞書順範囲で絞る。
+export async function getByCatMonth(storeName, catCode, monthPrefix) {
+  const t = await tx(storeName, 'readonly');
+  const range = IDBKeyRange.bound([catCode, monthPrefix + '00'], [catCode, monthPrefix + '99']);
+  return new Promise((resolve, reject) => {
+    const req = t.objectStore(storeName).index('byCatDate').getAll(range);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export const STORES = ['codeMaster', 'catMaster', 'foodMaster', 'dailyLog', 'feedingLog', 'medicineMaster', 'medicineLog', 'excretionLog', 'recipeMaster', 'memoLog'];

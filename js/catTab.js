@@ -1,4 +1,4 @@
-import { get, put, remove, getByIndex } from './db.js';
+import { get, put, remove, getByIndex, getByCatMonth } from './db.js';
 import { escapeHtml, logicalTodayStr, formatDate, calcCalorie, floorToTenMinutes, timeToHHMM, abbrOrName, memoFlagHtml, addDaysStr, formatDisplayTime, normalizeEntryTime, quickTimeHourOptions, quickTimeMinuteOptions, nearestQuickTime, normalizeFavoriteSourceCodes } from './utils.js';
 import { STOOL_STATE_CATEGORY, VOMIT_STATE_CATEGORY, MED_UNIT_CATEGORY, MED_EFFECT_CATEGORY, DAILY_EVENT_CATEGORY, FOOD_FORM_CATEGORY, FOOD_TYPE_CATEGORY, MAKER_CATEGORY, MEMO_CATEGORY, recomputeDailyKcal } from './dashboard.js';
 
@@ -1093,7 +1093,7 @@ async function renderGraphSection(host, cat, state, rerenderAll) {
   const monthPrefix = `${y}-${String(m + 1).padStart(2, '0')}-`;
 
   const rowByDate = new Map(
-    (await getByIndex('dailyLog', 'byCat', cat.code))
+    (await getByCatMonth('dailyLog', cat.code, monthPrefix))
       .filter(r => r.date && r.date.startsWith(monthPrefix) && !r.invalid)
       .map(r => [r.date, r])
   );
@@ -1182,7 +1182,13 @@ async function renderCalendarSection(host, cat, state, container) {
   const hasFilter = section === 'feeding' || section === 'medicine' || section === 'poop' || section === 'vomit' || section === 'memo';
   const filterValue = state.calFilter[section] || '';
 
-  const dailyRows = await getByIndex('dailyLog', 'byCat', cat.code);
+  // カレンダーに表示する月の分だけ読む（全期間を読まない）
+  const calY = state.calendarMonth.getFullYear();
+  const calM = state.calendarMonth.getMonth();
+  const calPrefix = `${calY}-${String(calM + 1).padStart(2, '0')}-`;
+  const byMonth = (store) => getByCatMonth(store, cat.code, calPrefix);
+
+  const dailyRows = await byMonth('dailyLog');
   const invalidDates = new Set(dailyRows.filter(r => r.invalid).map(r => r.date));
 
   let markedDates = new Set();
@@ -1192,30 +1198,30 @@ async function renderCalendarSection(host, cat, state, container) {
 
   if (section === 'feeding') {
     markerIcon = '🍽️';
-    const rows = (await getByIndex('feedingLog', 'byCat', cat.code)).filter(e => e.kind === 'INTAKE');
+    const rows = (await byMonth('feedingLog')).filter(e => e.kind === 'INTAKE');
     const filtered = filterValue
       ? rows.filter(e => `${e.sourceType === 'RECIPE' ? 'R' : 'F'}:${e.sourceCode}` === filterValue)
       : rows;
     markedDates = new Set(filtered.map(e => e.date));
   } else if (section === 'medicine') {
     markerIcon = '💊';
-    const rows = await getByIndex('medicineLog', 'byCat', cat.code);
+    const rows = await byMonth('medicineLog');
     const filtered = filterValue ? rows.filter(e => e.medicineCode === filterValue) : rows;
     markedDates = new Set(filtered.map(e => e.date));
   } else if (section === 'poop' || section === 'vomit') {
     const type = section === 'poop' ? 'POOP' : 'VOMIT';
     markerIcon = type === 'POOP' ? '💩' : '🤮';
-    const rows = (await getByIndex('excretionLog', 'byCat', cat.code)).filter(e => e.type === type);
+    const rows = (await byMonth('excretionLog')).filter(e => e.type === type);
     const filtered = filterValue ? rows.filter(e => excretionStateCodes(e).includes(filterValue)) : rows;
     markedDates = new Set(filtered.map(e => e.date));
   } else if (section === 'memo') {
     markerIcon = '📝';
-    const rows = await getByIndex('memoLog', 'byCat', cat.code);
+    const rows = await byMonth('memoLog');
     const filtered = filterValue ? rows.filter(e => (e.categories || []).includes(filterValue)) : rows;
     markedDates = new Set(filtered.map(e => e.date));
   } else if (section === 'daily') {
     dailyMode = true;
-    const excretionRows = await getByIndex('excretionLog', 'byCat', cat.code);
+    const excretionRows = await byMonth('excretionLog');
     poopDates = new Set(excretionRows.filter(e => e.type === 'POOP').map(e => e.date));
     vomitDates = new Set(excretionRows.filter(e => e.type === 'VOMIT').map(e => e.date));
     kcalByDate = new Map(dailyRows.map(r => [r.date, r.kcal || 0]));

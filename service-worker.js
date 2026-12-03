@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cat-health-cache-v3';
+const CACHE_NAME = 'cat-health-cache-v4';
 const ASSETS = [
   './',
   './index.html',
